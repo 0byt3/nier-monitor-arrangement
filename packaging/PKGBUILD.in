@@ -1,5 +1,5 @@
 pkgname=nier-monitor-arrangement
-pkgver=0.2.0
+pkgver=0.2.1
 pkgrel=1
 pkgdesc='Standalone Quickshell display arrangement editor with saved Hyprland profiles'
 arch=('x86_64' 'aarch64')

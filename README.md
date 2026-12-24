@@ -5,7 +5,10 @@
 A standalone Quickshell editor for arranging Hyprland displays and remembering
 layouts for each connected monitor combination. Drag the screens, edit exact
 X/Y coordinates, align their top/center/bottom edges, then **Save & apply**.
-Positions use logical pixels, including negative X/Y. Mode, scale, transform,
+Positions use logical pixels; negative X/Y are accepted while editing. On save,
+the whole layout is translated so its leftmost and topmost edges start at zero.
+Monitor spacing, relative alignment and the primary selection are preserved.
+Mode, scale, transform,
 refresh rate and other monitor settings are preserved.
 
 ## Run from source
@@ -94,8 +97,8 @@ Example with fictional serials:
 ```lua
 return {
   ["EXTERNAL-01:LAPTOP-01"] = {
-    ["EXTERNAL-01"] = { x = 0, y = -300, primary = true },
-    ["LAPTOP-01"] = { x = 2560, y = 0 },
+    ["EXTERNAL-01"] = { x = 0, y = 0, primary = true },
+    ["LAPTOP-01"] = { x = 2560, y = 300 },
   },
   ["LAPTOP-01"] = {
     ["LAPTOP-01"] = { x = 0, y = 0 },
@@ -116,6 +119,10 @@ active outputs.
 Saving preserves all other profiles, checks for a changed monitor set, resolution,
 scale or profile file, rejects overlapping screens, and writes atomically. Each
 changed existing file gets a private `monitor-arrangement.lua.before-*` backup.
+Saving removes any shared positive or negative coordinate offset from that
+profile before persisting and applying it. For example, `(6144,0)` and
+`(9216,521)` become `(0,0)` and `(3072,521)`. Existing profiles are normalized
+when saved again; other saved monitor combinations are left unchanged.
 Saved Lua is data only: the reader runs it with an empty environment, an
 instruction limit, a timeout and schema checks. Profiles can contain tables and
 numbers and the optional `primary` boolean; they cannot call `os`, `io`, or other runtime APIs.

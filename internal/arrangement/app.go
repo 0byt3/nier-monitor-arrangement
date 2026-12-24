@@ -117,8 +117,14 @@ func (a App) apply(ctx context.Context, monitors []Monitor, profile Profile) err
 	geometryChanged := false
 	for _, m := range monitors {
 		p := profile[m.Identity]
-		if m.X != p.X || m.Y != p.Y {
-			geometryChanged = true
+		geometryChanged = geometryChanged || m.X != p.X || m.Y != p.Y
+	}
+	if geometryChanged {
+		// Pin every output, including screens already at their requested position.
+		// Their existing rule may still be "auto", which can move them when
+		// another output changes and Hyprland rearranges the monitor set.
+		for _, m := range monitors {
+			p := profile[m.Identity]
 			fmt.Fprintf(&code, "hl.monitor({output=%s,position=%s});", LuaQuote(m.Name), LuaQuote(fmt.Sprintf("%dx%d", p.X, p.Y)))
 		}
 	}

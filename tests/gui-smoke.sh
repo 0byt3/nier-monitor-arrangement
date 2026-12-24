@@ -18,7 +18,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 cat > "$NIER_TEST_MONITORS" <<'JSON'
 [{"name":"DP-1","description":"Studio <display>","model":"Studio","serial":"EXTERNAL-01","width":2560,"height":1440,"scale":1,"transform":0,"x":0,"y":0},{"name":"eDP-1","description":"Laptop","model":"Laptop","serial":"LAPTOP-01","width":1920,"height":1200,"scale":1.25,"transform":0,"x":2560,"y":0}]
 JSON
-jq '.[0].y = -200' "$NIER_TEST_MONITORS" > "$NIER_TEST_NEXT"
+jq '.[1].y = 200' "$NIER_TEST_MONITORS" > "$NIER_TEST_NEXT"
 cat > "$stage/bin/hyprctl" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -50,7 +50,7 @@ for ((attempt=0;attempt<80;attempt++)); do
   sleep 0.1
 done
 jq -e '.message == "Saved and applied."' "$stage/status.json" >/dev/null || { cat "$stage/status.json" "$stage/gui.log"; exit 1; }
-"$NIER_MONITOR_ARRANGEMENT_BACKEND" snapshot | jq -e '.snapshot.arrangement["EXTERNAL-01"].y == -200 and .snapshot.arrangement["EXTERNAL-01"].primary == true and .snapshot.primary == "DP-1"' >/dev/null
+"$NIER_MONITOR_ARRANGEMENT_BACKEND" snapshot | jq -e '.snapshot.arrangement["EXTERNAL-01"].y == 0 and .snapshot.arrangement["LAPTOP-01"].y == 200 and .snapshot.arrangement["EXTERNAL-01"].primary == true and .snapshot.primary == "DP-1"' >/dev/null
 lua -E - "$NIER_TEST_EVAL" <<'LUA'
 hl = {monitor=function() end}
 dofile(arg[1])

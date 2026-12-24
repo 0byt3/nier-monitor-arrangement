@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -166,8 +167,9 @@ func TestSaveAndApplyProfiles(t *testing.T) {
 		t.Fatal(e)
 	}
 	raw[0].X = 3072
+	raw[0].Y = 400
 	raw[1].X = 0
-	raw[1].Y = -400
+	raw[1].Y = 0
 	next, _ := json.Marshal(raw)
 	os.WriteFile(filepath.Join(dir, "next.json"), next, 0600)
 	req := SaveRequest{Fingerprint: snapshot.Fingerprint, Revision: snapshot.Revision, Monitors: []Placement{{"eDP-1", 3072, 0}, {"DP-6", 0, -400}}}
@@ -176,7 +178,7 @@ func TestSaveAndApplyProfiles(t *testing.T) {
 		t.Fatal(result)
 	}
 	profile, _, e := ReadProfiles(ctx, a.Path, "lua")
-	if e != nil || profile[snapshot.Key]["EXTERNAL"].Y != -400 {
+	if e != nil || profile[snapshot.Key]["EXTERNAL"].Y != 0 || profile[snapshot.Key]["LAPTOP"].Y != 400 {
 		t.Fatal(profile, e)
 	}
 	result = a.Apply(ctx)
@@ -190,6 +192,7 @@ func TestSaveAndApplyProfiles(t *testing.T) {
 	}
 	// A different connected set must preserve the previous profile.
 	raw = raw[:1]
+	raw[0].X, raw[0].Y = 0, 0
 	next, _ = json.Marshal(raw)
 	os.WriteFile(filepath.Join(dir, "monitors.json"), next, 0600)
 	snapshot, e = a.Snapshot(ctx)
@@ -263,5 +266,38 @@ func TestSleepingDisplaysQueueWithoutFalseSuccess(t *testing.T) {
 	result = a.Apply(context.Background())
 	if !result.OK || !result.Pending || result.Source != "profile" {
 		t.Fatal(result)
+	}
+}
+
+func TestLayoutChangePinsUnmovedOutput(t *testing.T) {
+	a, raw, dir := fixture(t)
+	ctx := context.Background()
+	snapshot, err := a.Snapshot(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Move only the external screen vertically. The laptop's current position
+	// must also become explicit so its old auto rule cannot rearrange it.
+	raw[1].Y = 400
+	next, _ := json.Marshal(raw)
+	os.WriteFile(filepath.Join(dir, "next.json"), next, 0600)
+	req := currentRequest(snapshot, "")
+	for i := range req.Monitors {
+		if req.Monitors[i].Name == "DP-6" {
+			req.Monitors[i].Y = 400
+		}
+	}
+	result := a.Save(ctx, req)
+	if !result.OK {
+		t.Fatal(result)
+	}
+	code, err := os.ReadFile(filepath.Join(dir, "last-eval"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `local seen={};hl={monitor=function(rule) seen[rule.output]=rule.position end};` + string(code) + `;assert(seen["eDP-1"]=="0x0");assert(seen["DP-6"]=="1536x400")`
+	output, err := exec.Command("lua", "-E", "-e", script).CombinedOutput()
+	if err != nil {
+		t.Fatalf("unmoved output was not pinned: %s (%v)", output, err)
 	}
 }

@@ -224,7 +224,33 @@ func FromRequest(monitors []Monitor, req SaveRequest) (Profile, error) {
 		}
 		result[m.Identity] = Position{X: p.X, Y: p.Y, Primary: m.Name == req.Primary}
 	}
+	if err := Validate(monitors, result); err != nil {
+		return nil, err
+	}
+	result = normalizeProfile(result)
 	return result, Validate(monitors, result)
+}
+
+// Remove the shared translation without changing relative positions or metadata.
+// The bounding rectangle starts at (0, 0), even if no individual screen does.
+func normalizeProfile(profile Profile) Profile {
+	minX, minY, first := 0, 0, true
+	for _, p := range profile {
+		if first || p.X < minX {
+			minX = p.X
+		}
+		if first || p.Y < minY {
+			minY = p.Y
+		}
+		first = false
+	}
+	result := make(Profile, len(profile))
+	for id, p := range profile {
+		p.X -= minX
+		p.Y -= minY
+		result[id] = p
+	}
+	return result
 }
 
 // The selection follows the saved identity while Lua consumers see the current connector.
